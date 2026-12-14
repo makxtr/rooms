@@ -1,30 +1,64 @@
-.PHONY: generate generate-go generate-web test test-integration lint run dev web-install web-check
+-include .env
+export
 
-generate: generate-go generate-web
+MIGRATE = go run -tags postgres github.com/golang-migrate/migrate/v4/cmd/migrate@v4.20.1 -path backend/migrations -database "$(DATABASE_URL)"
 
-generate-go:
-	cd backend && go generate ./...
+.PHONY: run dev test lint fmt check up db logs down migrate-up migrate-down migrate-version migrate-force migrate-create database-url generate web-install web-check
 
-generate-web:
-	cd web && npm run generate
+run:
+	cd backend && go run ./cmd/app
+
+dev: db migrate-up
+	@trap 'kill 0' INT TERM EXIT; \
+	(cd backend && go run ./cmd/app) & \
+	(cd web && npm run dev) & \
+	wait
 
 test:
 	cd backend && go test -race ./...
 
-test-integration:
-	cd backend && go test -race -tags=integration ./...
-
 lint:
-	cd backend && golangci-lint run ./...
+	cd backend && golangci-lint run
 
-run:
-	cd backend && go run ./cmd/server
+fmt:
+	cd backend && golangci-lint fmt
 
-dev:
-	@trap 'kill 0' INT TERM EXIT; \
-	(cd backend && go run ./cmd/server) & \
-	(cd web && npm run dev) & \
-	wait
+check: lint test
+
+up:
+	docker compose up -d --wait --build
+
+db:
+	docker compose up -d --wait postgres
+
+logs:
+	docker compose logs -f app
+
+down:
+	docker compose down
+
+migrate-up: database-url
+	$(MIGRATE) up
+
+migrate-down: database-url
+	$(MIGRATE) down 1
+
+migrate-version: database-url
+	$(MIGRATE) version
+
+migrate-force: database-url
+	@test -n "$(version)" || { echo "usage: make migrate-force version=1"; exit 1; }
+	$(MIGRATE) force $(version)
+
+migrate-create:
+	@test -n "$(name)" || { echo "usage: make migrate-create name=add_something"; exit 1; }
+	$(MIGRATE) create -ext sql -dir backend/migrations -seq $(name)
+
+database-url:
+	@test -n "$(DATABASE_URL)" || { echo "DATABASE_URL is not set, example: postgres://rooms:rooms@localhost:5432/rooms?sslmode=disable"; exit 1; }
+
+generate:
+	cd web && npm run generate
 
 web-install:
 	cd web && npm install

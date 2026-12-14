@@ -1,0 +1,1 @@
+-- Baseline: the schema starts empty. The first table comes with the first domain.
