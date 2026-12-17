@@ -9,13 +9,17 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/makxtr/rooms/backend/internal/config"
+	"github.com/makxtr/rooms/backend/internal/session/memory"
+	"github.com/makxtr/rooms/backend/internal/session/postgres"
+	"github.com/makxtr/rooms/backend/internal/session/usecase"
 )
 
 const postgresPingTimeout = 5 * time.Second
 
 type storage struct {
-	ping  func(context.Context) error
-	close func()
+	sessions usecase.Storage
+	ping     func(context.Context) error
+	close    func()
 }
 
 func newStorage(ctx context.Context, log *slog.Logger, cfg config.Postgres) (storage, error) {
@@ -23,8 +27,9 @@ func newStorage(ctx context.Context, log *slog.Logger, cfg config.Postgres) (sto
 		log.InfoContext(ctx, "storage ready", "kind", "memory")
 
 		return storage{
-			ping:  func(context.Context) error { return nil },
-			close: func() {},
+			sessions: memory.New(),
+			ping:     func(context.Context) error { return nil },
+			close:    func() {},
 		}, nil
 	}
 
@@ -36,8 +41,9 @@ func newStorage(ctx context.Context, log *slog.Logger, cfg config.Postgres) (sto
 	log.InfoContext(ctx, "storage ready", "kind", "postgres")
 
 	return storage{
-		ping:  pool.Ping,
-		close: pool.Close,
+		sessions: postgres.New(pool),
+		ping:     pool.Ping,
+		close:    pool.Close,
 	}, nil
 }
 
