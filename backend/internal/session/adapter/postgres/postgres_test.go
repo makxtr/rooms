@@ -37,7 +37,7 @@ func newTestStorage(t *testing.T) *Storage {
 func newSession(t *testing.T, s *Storage, nickname string, now time.Time) *session.Session {
 	t.Helper()
 
-	sess, err := session.New(nickname, now)
+	sess, _, err := session.New(nickname, now)
 	if err != nil {
 		t.Fatalf("new session: %v", err)
 	}
@@ -92,6 +92,49 @@ func TestCreateSameNickname(t *testing.T) {
 	}
 	if err := s.Create(t.Context(), second); err != nil {
 		t.Errorf("create second: err = %v, want nil: nicknames are not unique", err)
+	}
+}
+
+func TestCreateDuplicateTokenHash(t *testing.T) {
+	s := newTestStorage(t)
+	sess := newSession(t, s, "maks", now)
+	other := newSession(t, s, "other", now)
+	clash := session.Restore(other.ID(), "other", sess.TokenHash(), now)
+
+	if err := s.Create(t.Context(), sess); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if err := s.Create(t.Context(), clash); err == nil {
+		t.Error("create with a taken token hash: err = nil, want an error")
+	}
+}
+
+func TestGetByTokenHash(t *testing.T) {
+	s := newTestStorage(t)
+	other := newSession(t, s, "other", now)
+	sess := newSession(t, s, "maks", now)
+
+	for _, v := range []*session.Session{other, sess} {
+		if err := s.Create(t.Context(), v); err != nil {
+			t.Fatalf("create: %v", err)
+		}
+	}
+
+	got, err := s.GetByTokenHash(t.Context(), sess.TokenHash())
+	if err != nil {
+		t.Fatalf("get by token hash: %v", err)
+	}
+	if *got != *sess {
+		t.Errorf("got %+v, want %+v", *got, *sess)
+	}
+}
+
+func TestGetByTokenHashNotFound(t *testing.T) {
+	s := newTestStorage(t)
+
+	_, err := s.GetByTokenHash(t.Context(), "missing")
+	if !errors.Is(err, session.ErrNotFound) {
+		t.Errorf("err = %v, want %v", err, session.ErrNotFound)
 	}
 }
 

@@ -41,6 +41,18 @@ func (s *Storage) Get(_ context.Context, id string) (*session.Session, error) {
 	return &sess, nil
 }
 
+func (s *Storage) GetByTokenHash(_ context.Context, tokenHash string) (*session.Session, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, sess := range s.sessions {
+		if sess.TokenHash() == tokenHash {
+			return &sess, nil
+		}
+	}
+
+	return nil, session.ErrNotFound
+}
+
 func (s *Storage) Update(_ context.Context, id string, fn func(*session.Session) error) (*session.Session, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

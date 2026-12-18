@@ -48,6 +48,31 @@ func TestGetNotFound(t *testing.T) {
 	}
 }
 
+func TestGetByTokenHash(t *testing.T) {
+	st := New()
+	mustCreate(t, st, mustNew(t, "other"))
+	sess := mustNew(t, "maks")
+	mustCreate(t, st, sess)
+
+	got, err := st.GetByTokenHash(t.Context(), sess.TokenHash())
+	if err != nil {
+		t.Fatalf("GetByTokenHash() error = %v", err)
+	}
+	if got.ID() != sess.ID() {
+		t.Errorf("ID() = %q, want %q", got.ID(), sess.ID())
+	}
+}
+
+func TestGetByTokenHashNotFound(t *testing.T) {
+	st := New()
+	mustCreate(t, st, mustNew(t, "maks"))
+
+	_, err := st.GetByTokenHash(t.Context(), "missing")
+	if !errors.Is(err, session.ErrNotFound) {
+		t.Errorf("GetByTokenHash() error = %v, want %v", err, session.ErrNotFound)
+	}
+}
+
 func TestCreateKeepsOwnCopy(t *testing.T) {
 	st := New()
 	sess := mustNew(t, "maks")
@@ -219,7 +244,7 @@ func TestConcurrentAccess(t *testing.T) {
 	var wg sync.WaitGroup
 	for i := range 50 {
 		wg.Go(func() {
-			sess, err := session.New(fmt.Sprintf("user %d", i), now)
+			sess, _, err := session.New(fmt.Sprintf("user %d", i), now)
 			if err != nil {
 				t.Errorf("New() error = %v", err)
 				return
@@ -239,7 +264,7 @@ func TestConcurrentAccess(t *testing.T) {
 func mustNew(t *testing.T, nickname string) *session.Session {
 	t.Helper()
 
-	sess, err := session.New(nickname, now)
+	sess, _, err := session.New(nickname, now)
 	if err != nil {
 		t.Fatalf("New(%q) error = %v", nickname, err)
 	}

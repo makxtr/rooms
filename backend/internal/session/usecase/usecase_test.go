@@ -40,6 +40,16 @@ func (f *fakeStorage) Get(_ context.Context, id string) (*session.Session, error
 	return &s, nil
 }
 
+func (f *fakeStorage) GetByTokenHash(_ context.Context, tokenHash string) (*session.Session, error) {
+	for _, s := range f.sessions {
+		if s.TokenHash() == tokenHash {
+			return &s, nil
+		}
+	}
+
+	return nil, session.ErrNotFound
+}
+
 func (f *fakeStorage) Update(_ context.Context, id string, fn func(*session.Session) error) (*session.Session, error) {
 	s, ok := f.sessions[id]
 	if !ok {
@@ -68,7 +78,7 @@ func newService() (*Service, *fakeStorage) {
 func TestCreate(t *testing.T) {
 	svc, st := newService()
 
-	got, err := svc.Create(t.Context(), " maks ")
+	got, token, err := svc.Create(t.Context(), " maks ")
 	if err != nil {
 		t.Fatalf("Create() error = %v", err)
 	}
@@ -86,12 +96,15 @@ func TestCreate(t *testing.T) {
 	if stored.Nickname() != "maks" {
 		t.Errorf("stored Nickname() = %q, want %q", stored.Nickname(), "maks")
 	}
+	if token == "" || stored.TokenHash() != session.HashToken(token) {
+		t.Errorf("stored TokenHash() = %q, want the hash of the returned token %q", stored.TokenHash(), token)
+	}
 }
 
 func TestCreateInvalidNickname(t *testing.T) {
 	svc, st := newService()
 
-	_, err := svc.Create(t.Context(), "  ")
+	_, _, err := svc.Create(t.Context(), "  ")
 	if !errors.Is(err, session.ErrInvalidNickname) {
 		t.Fatalf("Create() error = %v, want %v", err, session.ErrInvalidNickname)
 	}
@@ -104,7 +117,7 @@ func TestCreateStorageError(t *testing.T) {
 	svc, st := newService()
 	st.saveErr = errStorage
 
-	_, err := svc.Create(t.Context(), "maks")
+	_, _, err := svc.Create(t.Context(), "maks")
 	if !errors.Is(err, errStorage) {
 		t.Fatalf("Create() error = %v, want %v", err, errStorage)
 	}
@@ -123,13 +136,44 @@ func TestGet(t *testing.T) {
 	}
 }
 
+func TestGetByToken(t *testing.T) {
+	svc, _ := newService()
+	mustCreate(t, svc, "other")
+	created, token, err := svc.Create(t.Context(), "maks")
+	if err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+
+	got, err := svc.GetByToken(t.Context(), token)
+	if err != nil {
+		t.Fatalf("GetByToken() error = %v", err)
+	}
+	if got.ID() != created.ID() {
+		t.Errorf("GetByToken() = session %q, want %q", got.ID(), created.ID())
+	}
+}
+
+func TestGetByTokenRejectsIDAndHash(t *testing.T) {
+	svc, _ := newService()
+	created := mustCreate(t, svc, "maks")
+
+	for name, value := range map[string]string{"id": created.ID(), "hash": created.TokenHash(), "empty": ""} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := svc.GetByToken(t.Context(), value); !errors.Is(err, session.ErrNotFound) {
+				t.Errorf("GetByToken() error = %v, want %v", err, session.ErrNotFound)
+			}
+		})
+	}
+}
+
 func TestNotFound(t *testing.T) {
 	svc, _ := newService()
 	ctx := t.Context()
 
 	calls := map[string]func() error{
-		"Get":    func() error { _, err := svc.Get(ctx, "missing"); return err },
-		"Rename": func() error { _, err := svc.Rename(ctx, "missing", "x"); return err },
+		"Get":        func() error { _, err := svc.Get(ctx, "missing"); return err },
+		"GetByToken": func() error { _, err := svc.GetByToken(ctx, "missing"); return err },
+		"Rename":     func() error { _, err := svc.Rename(ctx, "missing", "x"); return err },
 	}
 
 	for name, call := range calls {
@@ -191,7 +235,7 @@ func TestRenameStorageError(t *testing.T) {
 func mustCreate(t *testing.T, svc *Service, nickname string) *session.Session {
 	t.Helper()
 
-	created, err := svc.Create(t.Context(), nickname)
+	created, _, err := svc.Create(t.Context(), nickname)
 	if err != nil {
 		t.Fatalf("Create(%q) error = %v", nickname, err)
 	}

@@ -36,13 +36,13 @@ func TestNew(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := New(tt.nickname, created)
+			got, token, err := New(tt.nickname, created)
 			if !errors.Is(err, tt.wantErr) {
 				t.Fatalf("New() error = %v, want %v", err, tt.wantErr)
 			}
 			if tt.wantErr != nil {
-				if got != nil {
-					t.Errorf("New() = %+v, want nil on error", got)
+				if got != nil || token != "" {
+					t.Errorf("New() = %+v, token %q, want nil and empty on error", got, token)
 				}
 				return
 			}
@@ -55,6 +55,15 @@ func TestNew(t *testing.T) {
 			}
 			if !got.CreatedAt().Equal(created) {
 				t.Errorf("CreatedAt() = %v, want %v", got.CreatedAt(), created)
+			}
+			if token == "" {
+				t.Fatal("token is empty")
+			}
+			if got.TokenHash() != HashToken(token) {
+				t.Errorf("TokenHash() = %q, want the hash of the returned token", got.TokenHash())
+			}
+			if got.TokenHash() == token || got.ID() == token {
+				t.Error("the token must differ from its hash and from the ID")
 			}
 		})
 	}
@@ -69,10 +78,36 @@ func TestNewUniqueID(t *testing.T) {
 	}
 }
 
-func TestRestore(t *testing.T) {
-	got := Restore("id-1", "maks", created)
+func TestNewUniqueToken(t *testing.T) {
+	_, a, err := New("a", created)
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+	_, b, err := New("a", created)
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
 
-	if got.ID() != "id-1" || got.Nickname() != "maks" || !got.CreatedAt().Equal(created) {
+	if a == b {
+		t.Errorf("two sessions got the same token %q", a)
+	}
+}
+
+func TestHashToken(t *testing.T) {
+	const want = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+
+	if got := HashToken("abc"); got != want {
+		t.Errorf("HashToken(%q) = %q, want %q", "abc", got, want)
+	}
+	if HashToken("abc") == HashToken("abd") {
+		t.Error("different tokens got the same hash")
+	}
+}
+
+func TestRestore(t *testing.T) {
+	got := Restore("id-1", "maks", "hash-1", created)
+
+	if got.ID() != "id-1" || got.Nickname() != "maks" || got.TokenHash() != "hash-1" || !got.CreatedAt().Equal(created) {
 		t.Errorf("Restore() = %+v", got)
 	}
 }
@@ -103,7 +138,7 @@ func TestRenameInvalidKeepsNickname(t *testing.T) {
 func mustNew(t *testing.T, nickname string) *Session {
 	t.Helper()
 
-	s, err := New(nickname, created)
+	s, _, err := New(nickname, created)
 	if err != nil {
 		t.Fatalf("New(%q) error = %v", nickname, err)
 	}

@@ -21,26 +21,35 @@ func New(pool *pgxpool.Pool) *Storage {
 
 func (s *Storage) Create(ctx context.Context, sess *session.Session) error {
 	const query = `
-		INSERT INTO sessions (id, nickname, created_at)
-		VALUES ($1, $2, $3)`
+		INSERT INTO sessions (id, nickname, token_hash, created_at)
+		VALUES ($1, $2, $3, $4)`
 
-	_, err := s.pool.Exec(ctx, query, sess.ID(), sess.Nickname(), sess.CreatedAt())
+	_, err := s.pool.Exec(ctx, query, sess.ID(), sess.Nickname(), sess.TokenHash(), sess.CreatedAt())
 
 	return err
 }
 
 func (s *Storage) Get(ctx context.Context, id string) (*session.Session, error) {
 	const query = `
-		SELECT nickname, created_at
+		SELECT id, nickname, token_hash, created_at
 		FROM sessions
 		WHERE id = $1`
 
-	return scanSession(s.pool.QueryRow(ctx, query, id), id)
+	return scanSession(s.pool.QueryRow(ctx, query, id))
+}
+
+func (s *Storage) GetByTokenHash(ctx context.Context, tokenHash string) (*session.Session, error) {
+	const query = `
+		SELECT id, nickname, token_hash, created_at
+		FROM sessions
+		WHERE token_hash = $1`
+
+	return scanSession(s.pool.QueryRow(ctx, query, tokenHash))
 }
 
 func (s *Storage) Update(ctx context.Context, id string, fn func(*session.Session) error) (*session.Session, error) {
 	const selectQuery = `
-		SELECT nickname, created_at
+		SELECT id, nickname, token_hash, created_at
 		FROM sessions
 		WHERE id = $1
 		FOR UPDATE`
@@ -55,7 +64,7 @@ func (s *Storage) Update(ctx context.Context, id string, fn func(*session.Sessio
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		var err error
 
-		sess, err = scanSession(tx.QueryRow(ctx, selectQuery, id), id)
+		sess, err = scanSession(tx.QueryRow(ctx, selectQuery, id))
 		if err != nil {
 			return err
 		}
@@ -75,13 +84,15 @@ func (s *Storage) Update(ctx context.Context, id string, fn func(*session.Sessio
 	return sess, nil
 }
 
-func scanSession(row pgx.Row, id string) (*session.Session, error) {
+func scanSession(row pgx.Row) (*session.Session, error) {
 	var (
+		id        string
 		nickname  string
+		tokenHash string
 		createdAt time.Time
 	)
 
-	err := row.Scan(&nickname, &createdAt)
+	err := row.Scan(&id, &nickname, &tokenHash, &createdAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, session.ErrNotFound
 	}
@@ -89,5 +100,5 @@ func scanSession(row pgx.Row, id string) (*session.Session, error) {
 		return nil, err
 	}
 
-	return session.Restore(id, nickname, createdAt.UTC()), nil
+	return session.Restore(id, nickname, tokenHash, createdAt.UTC()), nil
 }
