@@ -9,8 +9,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/makxtr/rooms/backend/internal/config"
-	"github.com/makxtr/rooms/backend/internal/session/memory"
-	"github.com/makxtr/rooms/backend/internal/session/postgres"
+	"github.com/makxtr/rooms/backend/internal/session/adapter/memory"
+	"github.com/makxtr/rooms/backend/internal/session/adapter/postgres"
 	"github.com/makxtr/rooms/backend/internal/session/usecase"
 )
 
