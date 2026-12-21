@@ -7,10 +7,75 @@ info:
     over the WebSocket at /ws. Payload schemas of WebSocket events live in
     components/schemas next to the REST models.
 servers:
-  - url: /api/v1
+  - url: /api
 tags:
   - name: service
+  - name: sessions
 paths:
+  /sessions:
+    post:
+      operationId: createSession
+      tags: [sessions]
+      summary: Create a session and set the session cookie
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NicknameInput"
+      responses:
+        "201":
+          description: The session was created
+          headers:
+            Set-Cookie:
+              description: The session cookie. HttpOnly, SameSite=Lax, lives 30 days.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "400":
+          $ref: "#/components/responses/Error"
+  /sessions/me:
+    get:
+      operationId: getMySession
+      tags: [sessions]
+      summary: The session of the caller
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The session found by the cookie
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "401":
+          $ref: "#/components/responses/Error"
+    patch:
+      operationId: renameMySession
+      tags: [sessions]
+      summary: Change the nickname of the caller
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NicknameInput"
+      responses:
+        "200":
+          description: The session with the new nickname
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
   /health:
     get:
       operationId: getHealth
@@ -26,7 +91,40 @@ paths:
         default:
           $ref: "#/components/responses/Problem"
 components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: session
   schemas:
+    NicknameInput:
+      type: object
+      required: [nickname]
+      properties:
+        nickname:
+          type: string
+          description: 1 to 32 characters after trimming, no control or invisible characters.
+          example: maks
+    Session:
+      type: object
+      required: [id, nickname, created_at]
+      properties:
+        id:
+          type: string
+          description: Public identifier. It is not the secret from the cookie.
+        nickname:
+          type: string
+          example: maks
+        created_at:
+          type: string
+          format: date-time
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          example: not authenticated
     HealthStatus:
       type: object
       required: [status]
@@ -55,6 +153,12 @@ components:
         detail:
           type: string
   responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
     Problem:
       description: Error
       content:

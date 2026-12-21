@@ -33,7 +33,7 @@ describe("App", () => {
     expect(await screen.findByText("backend: ok")).toBeInTheDocument();
     const request = fetchMock.mock.calls[0]?.[0];
     expect(request).toBeDefined();
-    expect(new URL(request!.url).pathname).toBe("/api/v1/health");
+    expect(new URL(request!.url).pathname).toBe("/api/health");
   });
 
   it("reports an unavailable backend", async () => {

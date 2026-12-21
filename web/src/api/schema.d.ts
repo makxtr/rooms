@@ -4,6 +4,41 @@
  */
 
 export interface paths {
+    "/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a session and set the session cookie */
+        post: operations["createSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The session of the caller */
+        get: operations["getMySession"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change the nickname of the caller */
+        patch: operations["renameMySession"];
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -25,6 +60,25 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        NicknameInput: {
+            /**
+             * @description 1 to 32 characters after trimming, no control or invisible characters.
+             * @example maks
+             */
+            nickname: string;
+        };
+        Session: {
+            /** @description Public identifier. It is not the secret from the cookie. */
+            id: string;
+            /** @example maks */
+            nickname: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        Error: {
+            /** @example not authenticated */
+            error: string;
+        };
         HealthStatus: {
             /** @example ok */
             status: string;
@@ -47,6 +101,15 @@ export interface components {
     };
     responses: {
         /** @description Error */
+        Error: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description Error */
         Problem: {
             headers: {
                 [name: string]: unknown;
@@ -63,6 +126,80 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    createSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NicknameInput"];
+            };
+        };
+        responses: {
+            /** @description The session was created */
+            201: {
+                headers: {
+                    /** @description The session cookie. HttpOnly, SameSite=Lax, lives 30 days. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            400: components["responses"]["Error"];
+        };
+    };
+    getMySession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The session found by the cookie */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    renameMySession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NicknameInput"];
+            };
+        };
+        responses: {
+            /** @description The session with the new nickname */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+        };
+    };
     getHealth: {
         parameters: {
             query?: never;

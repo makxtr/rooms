@@ -12,6 +12,8 @@ import (
 
 	"github.com/makxtr/rooms/backend/internal/config"
 	"github.com/makxtr/rooms/backend/internal/middleware"
+	"github.com/makxtr/rooms/backend/internal/session/httpapi"
+	"github.com/makxtr/rooms/backend/internal/session/usecase"
 )
 
 func main() {
@@ -37,6 +39,7 @@ func run(ctx context.Context) error {
 		"http_addr", cfg.HTTP.Addr,
 		"http_read_header_timeout", cfg.HTTP.ReadHeaderTimeout.String(),
 		"http_shutdown_timeout", cfg.HTTP.ShutdownTimeout.String(),
+		"cookie_secure", cfg.HTTP.CookieSecure,
 		"log_level", cfg.Log.LogLevel.String(),
 		"log_format", cfg.Log.LogFormat,
 		"postgres", cfg.Postgres.URL != "",
@@ -49,7 +52,10 @@ func run(ctx context.Context) error {
 	}
 	defer st.close()
 
+	sessions := usecase.New(st.sessions, func() time.Time { return time.Now().UTC().Truncate(time.Microsecond) })
+
 	mux := http.NewServeMux()
+	httpapi.New(sessions, log, cfg.HTTP.CookieSecure).Register(mux)
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte("OK"))
 	})

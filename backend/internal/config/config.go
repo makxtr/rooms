@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"strconv"
 	"time"
 )
 
@@ -16,6 +17,7 @@ type HTTP struct {
 	Addr              string
 	ReadHeaderTimeout time.Duration
 	ShutdownTimeout   time.Duration
+	CookieSecure      bool
 }
 
 type Log struct {
@@ -45,6 +47,11 @@ func Load() (Config, error) {
 	}
 
 	cfg.HTTP.ShutdownTimeout, err = envDuration("HTTP_SHUTDOWN_TIMEOUT", 10*time.Second)
+	if err != nil {
+		return Config{}, err
+	}
+
+	cfg.HTTP.CookieSecure, err = envBool("COOKIE_SECURE", true)
 	if err != nil {
 		return Config{}, err
 	}
@@ -85,6 +92,20 @@ func envDuration(key string, def time.Duration) (time.Duration, error) {
 	}
 
 	return d, nil
+}
+
+func envBool(key string, def bool) (bool, error) {
+	v := os.Getenv(key)
+	if v == "" {
+		return def, nil
+	}
+
+	b, err := strconv.ParseBool(v)
+	if err != nil {
+		return false, fmt.Errorf("%s=%q: %w", key, v, err)
+	}
+
+	return b, nil
 }
 
 func envLevel(key string, def slog.Level) (slog.Level, error) {

@@ -12,6 +12,7 @@ func TestLoadDefaults(t *testing.T) {
 	t.Setenv("HTTP_ADDR", "")
 	t.Setenv("HTTP_READ_HEADER_TIMEOUT", "")
 	t.Setenv("HTTP_SHUTDOWN_TIMEOUT", "")
+	t.Setenv("COOKIE_SECURE", "")
 	t.Setenv("LOG_LEVEL", "")
 	t.Setenv("LOG_FORMAT", "")
 	t.Setenv("DATABASE_URL", "")
@@ -26,6 +27,7 @@ func TestLoadDefaults(t *testing.T) {
 			Addr:              ":8080",
 			ReadHeaderTimeout: 5 * time.Second,
 			ShutdownTimeout:   10 * time.Second,
+			CookieSecure:      true,
 		},
 		Log: Log{LogLevel: slog.LevelInfo, LogFormat: FormatText},
 	}
@@ -38,6 +40,7 @@ func TestLoadFromEnv(t *testing.T) {
 	t.Setenv("HTTP_ADDR", ":9090")
 	t.Setenv("HTTP_READ_HEADER_TIMEOUT", "500ms")
 	t.Setenv("HTTP_SHUTDOWN_TIMEOUT", "1m30s")
+	t.Setenv("COOKIE_SECURE", "false")
 	t.Setenv("LOG_LEVEL", "DEBUG")
 	t.Setenv("LOG_FORMAT", "json")
 	t.Setenv("DATABASE_URL", "postgres://app:app@localhost:5432/app")
@@ -62,7 +65,7 @@ func TestLoadFromEnv(t *testing.T) {
 }
 
 func TestLoadInvalidValue(t *testing.T) {
-	keys := []string{"HTTP_READ_HEADER_TIMEOUT", "HTTP_SHUTDOWN_TIMEOUT", "LOG_LEVEL", "LOG_FORMAT"}
+	keys := []string{"HTTP_READ_HEADER_TIMEOUT", "HTTP_SHUTDOWN_TIMEOUT", "COOKIE_SECURE", "LOG_LEVEL", "LOG_FORMAT"}
 	for _, key := range keys {
 		t.Run(key, func(t *testing.T) {
 			for _, k := range keys {
