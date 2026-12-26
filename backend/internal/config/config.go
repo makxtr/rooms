@@ -90,6 +90,9 @@ func envDuration(key string, def time.Duration) (time.Duration, error) {
 	if err != nil {
 		return 0, fmt.Errorf("%s=%q: %w", key, v, err)
 	}
+	if d <= 0 {
+		return 0, fmt.Errorf("%s=%q: must be positive", key, v)
+	}
 
 	return d, nil
 }

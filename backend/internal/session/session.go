@@ -85,7 +85,7 @@ func cleanNickname(nickname string) (string, error) {
 	}
 
 	for _, r := range nickname {
-		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+		if unicode.IsControl(r) || unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp) {
 			return "", ErrInvalidNickname
 		}
 	}

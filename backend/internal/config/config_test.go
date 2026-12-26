@@ -83,3 +83,24 @@ func TestLoadInvalidValue(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadNonPositiveDuration(t *testing.T) {
+	for _, key := range []string{"HTTP_READ_HEADER_TIMEOUT", "HTTP_SHUTDOWN_TIMEOUT"} {
+		for _, value := range []string{"0", "0s", "-1s"} {
+			t.Run(key+"="+value, func(t *testing.T) {
+				for _, k := range []string{"HTTP_READ_HEADER_TIMEOUT", "HTTP_SHUTDOWN_TIMEOUT", "COOKIE_SECURE", "LOG_LEVEL", "LOG_FORMAT"} {
+					t.Setenv(k, "")
+				}
+				t.Setenv(key, value)
+
+				_, err := Load()
+				if err == nil {
+					t.Fatal("Load() error = nil, want error")
+				}
+				if !strings.Contains(err.Error(), key) || !strings.Contains(err.Error(), "must be positive") {
+					t.Errorf("error %q does not name the variable %s and the reason", err, key)
+				}
+			})
+		}
+	}
+}
