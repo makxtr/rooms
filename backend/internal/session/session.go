@@ -5,10 +5,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
+
+	"github.com/makxtr/rooms/backend/internal/text"
 )
 
 const maxNicknameLen = 32
@@ -73,21 +72,9 @@ func (s *Session) TokenHash() string    { return s.tokenHash }
 func (s *Session) CreatedAt() time.Time { return s.createdAt }
 
 func cleanNickname(nickname string) (string, error) {
-	if !utf8.ValidString(nickname) {
+	nickname, ok := text.Clean(nickname, maxNicknameLen)
+	if !ok {
 		return "", ErrInvalidNickname
-	}
-
-	nickname = strings.TrimSpace(nickname)
-
-	n := utf8.RuneCountInString(nickname)
-	if n == 0 || n > maxNicknameLen {
-		return "", ErrInvalidNickname
-	}
-
-	for _, r := range nickname {
-		if unicode.IsControl(r) || unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp) {
-			return "", ErrInvalidNickname
-		}
 	}
 
 	return nickname, nil
