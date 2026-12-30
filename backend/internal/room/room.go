@@ -17,6 +17,7 @@ var (
 	ErrInvalidSlug  = errors.New("slug must be 3 to 32 characters: latin letters, digits, hyphen or underscore")
 	ErrInvalidTopic = errors.New("topic must be 1 to 100 characters without control or invisible characters")
 	ErrForbidden    = errors.New("only the room creator can do this")
+	ErrEmptyCreator = errors.New("room creator must not be empty")
 )
 
 type Room struct {
@@ -27,6 +28,10 @@ type Room struct {
 }
 
 func New(slug, creatorID string, now time.Time) (*Room, error) {
+	if creatorID == "" {
+		return nil, ErrEmptyCreator
+	}
+
 	slug, err := cleanSlug(slug)
 	if err != nil {
 		return nil, err
@@ -50,7 +55,7 @@ func Restore(slug, topic, creatorID string, createdAt time.Time) *Room {
 }
 
 func (r *Room) ChangeTopic(actorID, topic string) error {
-	if actorID != r.creatorID {
+	if actorID == "" || actorID != r.creatorID {
 		return ErrForbidden
 	}
 

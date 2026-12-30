@@ -65,6 +65,14 @@ func TestNew(t *testing.T) {
 	}
 }
 
+func TestNewEmptyCreator(t *testing.T) {
+	_, err := New("music", "", created)
+
+	if !errors.Is(err, ErrEmptyCreator) {
+		t.Fatalf("New() error = %v, want %v", err, ErrEmptyCreator)
+	}
+}
+
 func TestRestore(t *testing.T) {
 	got := Restore("music", "Live music", creator, created)
 
@@ -134,5 +142,25 @@ func TestChangeTopicForbidden(t *testing.T) {
 
 	if r.Topic() != "#music" {
 		t.Errorf("Topic() = %q, want %q", r.Topic(), "#music")
+	}
+}
+
+func TestChangeTopicForbiddenWithoutCreator(t *testing.T) {
+	rooms := map[string]*Room{
+		"zero value": {},
+		"restored":   Restore("music", "#music", "", created),
+	}
+
+	for name, r := range rooms {
+		t.Run(name, func(t *testing.T) {
+			before := r.Topic()
+
+			if err := r.ChangeTopic("", "Hacked"); !errors.Is(err, ErrForbidden) {
+				t.Errorf("ChangeTopic() error = %v, want %v", err, ErrForbidden)
+			}
+			if r.Topic() != before {
+				t.Errorf("Topic() = %q, want %q", r.Topic(), before)
+			}
+		})
 	}
 }
