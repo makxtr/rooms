@@ -18,6 +18,8 @@ var (
 	ErrInvalidTopic = errors.New("topic must be 1 to 100 characters without control or invisible characters")
 	ErrForbidden    = errors.New("only the room creator can do this")
 	ErrEmptyCreator = errors.New("room creator must not be empty")
+	ErrNotFound     = errors.New("room not found")
+	ErrSlugTaken    = errors.New("room slug is already taken")
 )
 
 type Room struct {
@@ -32,7 +34,7 @@ func New(slug, creatorID string, now time.Time) (*Room, error) {
 		return nil, ErrEmptyCreator
 	}
 
-	slug, err := cleanSlug(slug)
+	slug, err := CleanSlug(slug)
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +76,7 @@ func (r *Room) Topic() string        { return r.topic }
 func (r *Room) CreatorID() string    { return r.creatorID }
 func (r *Room) CreatedAt() time.Time { return r.createdAt }
 
-func cleanSlug(slug string) (string, error) {
+func CleanSlug(slug string) (string, error) {
 	if len(slug) < minSlugLen || len(slug) > maxSlugLen {
 		return "", ErrInvalidSlug
 	}
